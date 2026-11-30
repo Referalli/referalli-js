@@ -178,6 +178,36 @@ export interface ForwardStripeEventOptions {
   timeoutMs?: number;
   /** A custom fetch (tests). */
   fetch?: (input: string, init: RequestInit) => Promise<Response>;
+  /**
+   * Which payments and subscription events are this app's, on a Stripe account several products share. A key (or keys): the
+   * object (or its subscription or first line) must carry it in `metadata`; a mapping: those exact values. Others are `skipped`
+   * and never sent. Refunds and disputes are always sent: they only reverse what a forwarded payment earned.
+   * Default `"referalli_customer_ref"`; `false` forwards everything.
+   */
+  onlyWithMetadata?: string | string[] | Record<string, string> | false;
+}
+
+/** The Stripe event types that can earn, so `onlyWithMetadata` applies to them. */
+const EARNING_STRIPE_TYPES = new Set(['invoice.paid', 'customer.subscription.created', 'customer.subscription.deleted', 'checkout.session.completed', 'checkout.session.async_payment_succeeded']);
+
+type Meta = Record<string, unknown> | null | undefined;
+interface StripeObjectMeta {
+  metadata?: Meta;
+  subscription_details?: { metadata?: Meta } | null;
+  parent?: { subscription_details?: { metadata?: Meta } | null } | null;
+  lines?: { data?: Array<{ metadata?: Meta }> } | null;
+}
+
+/** Whether a Stripe event passes `onlyWithMetadata` (exported for tests). */
+export function stripeEventIsOwn(event: { type: string; data: { object: unknown } }, only: ForwardStripeEventOptions['onlyWithMetadata'] = 'referalli_customer_ref'): boolean {
+  if (only === false || !EARNING_STRIPE_TYPES.has(event.type)) return true;
+  const o = (event.data.object ?? {}) as StripeObjectMeta;
+  const metas = [o.metadata, o.subscription_details?.metadata, o.parent?.subscription_details?.metadata, o.lines?.data?.[0]?.metadata];
+  const want: Array<[string, string | null]> =
+    typeof only === 'string' ? [[only, null]] : Array.isArray(only) ? only.map((k) => [k, null]) : Object.entries(only);
+  const has = (k: string, v: string | null) => metas.some((m) => typeof m?.[k] === 'string' && m[k] !== '' && (v === null || m[k] === v));
+  // Keys: any one of them; a mapping: every value.
+  return typeof only === 'object' && !Array.isArray(only) ? want.every(([k, v]) => has(k, v)) : want.some(([k, v]) => has(k, v));
 }
 
 export interface ForwardStripeEventResult {
@@ -201,6 +231,8 @@ export async function forwardStripeEvent(
   opts: ForwardStripeEventOptions = {},
 ): Promise<ForwardStripeEventResult> {
   if (!FORWARDED_STRIPE_TYPES.has(event.type)) return { status: 'skipped' };
+  // A shared Stripe account sends every product's events to every endpoint: another product's payment is never posted.
+  if (!stripeEventIsOwn(event, opts.onlyWithMetadata)) return { status: 'skipped', error: 'not this app\'s event (onlyWithMetadata)' };
   const env = (k: string) => (typeof process !== 'undefined' ? process.env[k] : undefined);
   const connectionId = opts.connectionId ?? env('REFERALLI_BILLING_CONNECTION_ID');
   const secret = opts.secret ?? env('REFERALLI_BILLING_SECRET');

@@ -78,6 +78,16 @@ export default async function Page() {
 
 It fetches the user's code and link with `REFERALLI_API_KEY` on the server and renders them with a copy button, with no `widget.js`. It renders nothing when the user is not enrolled. Pass `live` to swap to the live widget after hydration, or `getCustomerRef` instead of `customerRef`. `getReferralPanel()` returns the data.
 
+**Next 14 with React 18 types.** `ReferralPanel` is an async server component. Next 14's App Router renders those, but `@types/react` 18 rejects them in JSX (`'ReferralPanel' cannot be used as a JSX component`). Call it as a function in your (async) page, which renders the same thing:
+
+```tsx
+export default async function Page() {
+  return <main>{await ReferralPanel({ programId: 'prg_...', trackingToken: 'tk_...', customerRef: user?.id, styled: true })}</main>;
+}
+```
+
+With `@types/react` 19 (Next 15), use it as JSX.
+
 ## Attribute a signup (server action)
 
 ```ts

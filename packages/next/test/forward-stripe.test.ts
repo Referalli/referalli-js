@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { forwardStripeEvent } from '../src/server.js';
+import { forwardStripeEvent, stripeEventIsOwn } from '../src/server.js';
 
-const event = (type: string) => ({ id: 'evt_1', type, created: 1, data: { object: { id: 'in_1' } } });
+const event = (type: string, metadata: Record<string, string> = { referalli_customer_ref: 'usr_1' }) => ({ id: 'evt_1', type, created: 1, data: { object: { id: 'in_1', metadata } } });
 const opts = (reply: () => Response | Error) => {
   const seen: { url: string; headers: Record<string, string>; body: string }[] = [];
   return {
@@ -47,5 +47,31 @@ describe('forwardStripeEvent', () => {
     const r = await forwardStripeEvent(event('invoice.paid'), { connectionId: '', secret: '' });
     expect(r.status).toBe('skipped');
     expect(r.error).toContain('REFERALLI_BILLING_SECRET');
+  });
+
+  it('skips another product\'s payment on a shared Stripe account, and still sends refunds', async () => {
+    const t = opts(() => new Response('{"received":1}', { status: 200, headers: { 'content-type': 'application/json' } }));
+    const foreign = await forwardStripeEvent(event('invoice.paid', {}), t.opts);
+    expect(foreign.status).toBe('skipped');
+    expect(t.seen).toHaveLength(0);
+    expect(await forwardStripeEvent(event('charge.refunded', {}), t.opts)).toEqual({ status: 'sent' });
+    expect(await forwardStripeEvent(event('invoice.paid', {}), { ...t.opts, onlyWithMetadata: false })).toEqual({ status: 'sent' });
+    expect(t.seen).toHaveLength(2);
+  });
+});
+
+describe('stripeEventIsOwn', () => {
+  const inv = (object: Record<string, unknown>) => ({ type: 'invoice.paid', data: { object } });
+  it('finds the tag on the invoice, its subscription or first line', () => {
+    expect(stripeEventIsOwn(inv({ parent: { subscription_details: { metadata: { referalli_customer_ref: 'u' } } } }))).toBe(true);
+    expect(stripeEventIsOwn(inv({ lines: { data: [{ metadata: { referalli_customer_ref: 'u' } }] } }))).toBe(true);
+    expect(stripeEventIsOwn(inv({ metadata: { referalli_customer_ref: '' } }))).toBe(false);
+  });
+  it('takes keys or exact values', () => {
+    const o = inv({ metadata: { app: 'slidecold', referalli_customer_ref: 'u' } });
+    expect(stripeEventIsOwn(o, { app: 'slidecold' })).toBe(true);
+    expect(stripeEventIsOwn(o, { app: 'other' })).toBe(false);
+    expect(stripeEventIsOwn(o, ['tenant_id', 'app'])).toBe(true);
+    expect(stripeEventIsOwn({ type: 'charge.dispute.created', data: { object: {} } })).toBe(true);
   });
 });

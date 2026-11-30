@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.30 - 2026-11-30
+
+- Generated types: `partners.list` takes `include` (`coupons`, `links`), and the native import takes `programId` for rows that leave it out.
+
 ## 0.3.29 - 2026-11-26
 
 - `landingParams` tracker option: read a program's own landing parameter names (for example `?ref=` and `lh_click=`) instead of `via` and `ref_click_id`.

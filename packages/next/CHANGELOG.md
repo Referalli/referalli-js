@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 - 2026-11-30
+
+- **Changed:** `forwardStripeEvent` sends a payment or subscription event only when it carries `referalli_customer_ref` in the metadata of the object, its subscription or its first line, so on a Stripe account several products share, another product's payments are never posted. Refunds and disputes are always sent. Change the tag with `onlyWithMetadata` (a key, keys, or exact values such as `{ app: 'slidecold' }`); `onlyWithMetadata: false` restores the old behaviour. **Action needed** if your payments carry no such tag.
+- **Docs:** with Next 14 and React 18 types, call `await ReferralPanel({...})` instead of using it as JSX.
+
 ## 0.4.6 - 2026-11-26
 
 - **Added:** the middleware takes `landingParams: { code?, click? }`, for a program that lands on its own parameter names instead of `via` and `ref_click_id`.

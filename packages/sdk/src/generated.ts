@@ -633,6 +633,7 @@ export type ProgramTerms = {
 
 export type BillingFilter = {
   metadata?: Record<string, string>;
+  metadataKeys?: Array<string>;
   productIds?: Array<string>;
   priceIds?: Array<string>;
   skus?: Array<string>;
@@ -11111,6 +11112,7 @@ export type GetPartnersQuery = {
   programId?: string;
   status?: "active" | "suspended" | "banned" | "archived";
   includeArchived?: "true" | "false";
+  include?: string;
   limit?: number;
   starting_after?: string;
   ending_before?: string;
@@ -11848,6 +11850,7 @@ export type PostBillingConnectionsBody = {
   webhookSecret?: string;
   filter?: {
     metadata?: Record<string, string>;
+    metadataKeys?: Array<string>;
     productIds?: Array<string>;
     priceIds?: Array<string>;
     skus?: Array<string>;
@@ -11908,6 +11911,7 @@ export type PatchBillingConnectionsIdBody = {
   name?: string;
   filter?: {
     metadata?: Record<string, string>;
+    metadataKeys?: Array<string>;
     productIds?: Array<string>;
     priceIds?: Array<string>;
     skus?: Array<string>;
@@ -12648,6 +12652,7 @@ export type PostValueImportBody = {
 /** POST /v1/import/native: Import partners, links, referrals, commissions and payouts (native) */
 export type PostImportNativeQuery = {
   dryRun?: "true" | "false";
+  programId?: string;
 };
 
 /** GET /v1/partner/kyc/status: Get my identity verification status */
